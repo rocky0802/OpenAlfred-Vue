@@ -1,0 +1,51 @@
+<script setup>
+import {ref, onMounted} from 'vue'
+import {User, Bell, Shield, Globe, Cpu, Save, Upload, MapPin, KeyRound, Trash2, MonitorCog, Link, RefreshCw} from '@lucide/vue'
+import {request, upload} from './api.js'
+
+const props = defineProps({user: Object})
+const emit = defineEmits(['notify', 'profile'])
+const name = ref(props.user.display_name || props.user.username)
+const password = ref({old_password: '', new_password: ''})
+const bark = ref('')
+const models = ref([])
+const modelConfig = ref([])
+const selectedProvider = ref('openai')
+const modelForm = ref({provider: 'openai', model: 'gpt-4o-mini', api_key: '', base_url: ''})
+const supervisor = ref({binding_required: false, recording_enabled: false, smart_supervision_enabled: false, supervisor_running: false, screenpipe_running: false, analysis_running: false, error: ''})
+const ollama = ref(null), location = ref(null), coords = ref({label: '', latitude: '', longitude: ''}), busy = ref(''), error = ref(''), avatar = ref(null)
+const selected = () => modelConfig.value.find(item => item.id === selectedProvider.value)
+function chooseProvider(item) { if (!item) return; selectedProvider.value = item.id; modelForm.value = {provider: item.id, model: item.model || '', api_key: '', base_url: item.base_url || ''} }
+async function action(key, fn) { if (busy.value) return; busy.value = key; try { await fn() } catch (e) { emit('notify', e.message, 'error') } finally { busy.value = '' } }
+async function load() {
+  const results = await Promise.allSettled([request('/api/model-config'), request('/api/models'), request('/api/notify/config'), request('/api/ollama/status'), request('/api/weather/location'), request('/api/supervisor/config')])
+  if (results[0].status === 'fulfilled') { modelConfig.value = results[0].value.providers || []; if (!modelConfig.value.some(item => item.id === selectedProvider.value)) selectedProvider.value = modelConfig.value[0]?.id || 'openai'; chooseProvider(modelConfig.value.find(item => item.id === selectedProvider.value)) }
+  if (results[1].status === 'fulfilled') models.value = results[1].value
+  if (results[2].status === 'fulfilled') bark.value = results[2].value.bark_url || ''
+  if (results[3].status === 'fulfilled') ollama.value = results[3].value.online
+  if (results[4].status === 'fulfilled') { location.value = results[4].value.location; if (location.value) coords.value = {label: location.value.label, latitude: location.value.latitude, longitude: location.value.longitude} }
+  if (results[5].status === 'fulfilled') supervisor.value = results[5].value
+  error.value = results.filter(item => item.status === 'rejected').map(item => item.reason.message).join('；')
+}
+function saveProfile() { action('profile', async () => { await request('/api/auth/me', {method: 'PUT', body: {display_name: name.value.trim()}}); emit('profile', await request('/api/auth/me')); emit('notify', '个人资料已保存') }) }
+function savePassword() { action('password', async () => { await request('/api/auth/me/password', {method: 'PUT', body: password.value}); password.value = {old_password: '', new_password: ''}; emit('notify', '密码已更新') }) }
+function saveAvatar(event) { const file = event.target.files[0]; if (!file) return; action('avatar', async () => { await upload('/api/auth/me/avatar', file); emit('profile', await request('/api/auth/me')); emit('notify', '头像已更新') }); event.target.value = '' }
+function saveModel() { action('model', async () => { await request('/api/model-config', {method: 'PUT', body: modelForm.value}); await load(); emit('notify', '模型配置已加密保存') }) }
+function clearModel(provider) { action('clear-model', async () => { await request(`/api/model-config/${provider}`, {method: 'DELETE'}); await load(); emit('notify', '模型配置已清除') }) }
+function saveBark() { action('bark', async () => { await request('/api/notify/config', {method: 'POST', body: {bark_url: bark.value.trim()}}); emit('notify', '通知设置已保存') }) }
+function saveSupervisor() { action('supervisor', async () => { supervisor.value = await request('/api/supervisor/config', {method: 'POST', body: {recording_enabled: supervisor.value.recording_enabled, smart_supervision_enabled: supervisor.value.smart_supervision_enabled}}); emit('notify', '监督设置已保存') }) }
+function bindSupervisor() { action('bind-supervisor', async () => { supervisor.value = await request('/api/supervisor/bind', {method: 'POST'}); emit('notify', '屏幕监督已绑定') }) }
+function locate() { if (!navigator.geolocation) return emit('notify', '浏览器不支持定位', 'error'); navigator.geolocation.getCurrentPosition(pos => { coords.value = {label: '当前位置', latitude: pos.coords.latitude, longitude: pos.coords.longitude} }, e => emit('notify', e.message, 'error')) }
+function saveLocation() { action('weather', async () => { const result = await request('/api/weather/location', {method: 'POST', body: {label: coords.value.label, latitude: Number(coords.value.latitude), longitude: Number(coords.value.longitude), source: 'manual'}}); location.value = result.location; emit('notify', '位置已保存') }) }
+onMounted(load)
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-heading"><div><span class="eyebrow">账户与服务</span><h1>设置</h1><p>管理个人资料、模型服务、通知和设备能力。</p></div><button class="secondary" :disabled="!!busy" @click="load"><RefreshCw :size="16"/> 刷新状态</button></div>
+    <p v-if="error" class="error-box">{{error}}</p>
+    <section class="panel form-grid model-config-panel"><div class="section-heading"><div><h3><Cpu :size="19"/> AI 模型服务</h3><p class="muted">API Key 只在服务端加密保存，界面不会显示已保存的完整密钥。</p></div><KeyRound :size="21"/></div><div class="provider-tabs"><button v-for="item in modelConfig" :key="item.id" :class="['provider-tab',{active:item.id===selectedProvider}]" @click="chooseProvider(item)"><strong>{{item.label}}</strong><small>{{item.configured?'已配置':'未配置'}}</small></button></div><div class="two-col"><label>模型名称<input v-model="modelForm.model" placeholder="例如 deepseek-chat"/></label><label v-if="selected()?.requires_api_key">API Key<input v-model="modelForm.api_key" type="password" :placeholder="selected()?.has_api_key?'已保存，留空表示不修改':'粘贴服务商 API Key'" autocomplete="off"/></label></div><label v-if="selected()?.id!=='gemini'">API 地址（可选）<input v-model="modelForm.base_url" placeholder="使用服务商默认地址"/></label><div class="actions"><button class="primary" :disabled="!!busy" @click="saveModel"><Save :size="16"/> 保存模型配置</button><button class="secondary" :disabled="!!busy||!selected()?.configured" @click="clearModel(selectedProvider)"><Trash2 :size="16"/> 清除当前配置</button></div><p class="muted small">OpenAI 兼容代理请填写代理的 `/v1` 地址。Ollama 不需要 API Key。</p></section>
+    <section class="panel form-grid"><div class="section-heading"><div><h3><MonitorCog :size="19"/> 屏幕监督</h3><p class="muted">此功能依赖 Windows Screenpipe，本 Ubuntu 服务只能显示后端状态。</p></div><span class="status-pill" :class="{offline:!supervisor.screenpipe_running}">{{supervisor.screenpipe_running?'运行中':'不可用'}}</span></div><p v-if="supervisor.binding_required" class="error-box">{{supervisor.error||'需要在受支持的本机桌面完成设备绑定。'}}</p><p v-else-if="supervisor.error" class="error-box">{{supervisor.error}}</p><div class="two-col"><label class="toggle-row"><input v-model="supervisor.recording_enabled" type="checkbox" :disabled="supervisor.binding_required||!!busy"/><span>允许屏幕采集</span></label><label class="toggle-row"><input v-model="supervisor.smart_supervision_enabled" type="checkbox" :disabled="supervisor.binding_required||!!busy"/><span>启用智能监督</span></label></div><div class="actions"><button v-if="supervisor.binding_required" class="secondary" :disabled="!!busy" @click="bindSupervisor"><Link :size="16"/> 绑定本机设备</button><button class="primary" :disabled="!!busy||supervisor.binding_required" @click="saveSupervisor"><Save :size="16"/> 保存监督设置</button></div><small class="muted">监督进程：{{supervisor.supervisor_running?'运行中':'未运行'}} · 分析：{{supervisor.analysis_running?'运行中':'未运行'}}</small></section>
+    <div class="card-grid"><section class="panel form-grid"><h3><User :size="19"/> 个人资料</h3><div class="actions"><img v-if="user.avatar_url" class="settings-avatar" :src="user.avatar_url" alt="头像"/><div v-else class="avatar settings-avatar">{{name.slice(0,1)}}</div><input ref="avatar" type="file" hidden accept="image/*" @change="saveAvatar"/><button class="secondary" :disabled="!!busy" @click="avatar.click()"><Upload :size="16"/> 更换头像</button></div><form @submit.prevent="saveProfile"><label>昵称<input v-model="name" required/></label><button class="primary" :disabled="!!busy||!name.trim()"><Save :size="16"/> 保存资料</button></form></section><section class="panel form-grid"><h3><Shield :size="19"/> 修改密码</h3><form @submit.prevent="savePassword"><label>原密码<input v-model="password.old_password" type="password" required/></label><label>新密码<input v-model="password.new_password" type="password" required minlength="6"/></label><button class="primary" :disabled="!!busy">更新密码</button></form></section><section class="panel form-grid"><h3><Bell :size="19"/> Bark 通知</h3><label>设备 URL<input v-model="bark" type="url" placeholder="https://…"/></label><div class="actions"><button class="primary" :disabled="!!busy" @click="saveBark">保存</button><button class="secondary" :disabled="!!busy||!bark" @click="action('test',async()=>{await request('/api/notify/test',{method:'POST'});emit('notify','测试通知已发送')})">测试通知</button></div></section><section class="panel form-grid"><h3><Globe :size="19"/> 天气位置</h3><form @submit.prevent="saveLocation"><label>地点名称<input v-model="coords.label"/></label><div class="two-col"><label>纬度<input v-model="coords.latitude" type="number" step="any" required/></label><label>经度<input v-model="coords.longitude" type="number" step="any" required/></label></div><div class="actions"><button type="button" class="secondary" @click="locate"><MapPin :size="16"/> 获取定位</button><button class="primary" :disabled="!!busy">保存位置</button></div></form></section><section class="panel form-grid"><h3><Shield :size="19"/> 服务状态</h3><div v-for="item in models" :key="item.id" class="list-row"><div class="grow"><strong>{{item.name}}</strong><small>{{item.provider}} · {{item.id}}</small></div><span class="status-pill" :class="{offline:item.id==='gemma-local'&&!ollama}">{{item.id==='gemma-local'?(ollama?'在线':'未连接'):'已配置'}}</span></div><p class="muted small">浏览器只管理配置，实际请求由 Ubuntu 服务端发出。</p></section></div>
+  </div>
+</template>

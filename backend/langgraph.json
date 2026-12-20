@@ -1,0 +1,39 @@
+{
+  "dependencies": [
+    ".",
+    "src"
+  ],
+  "graphs": {
+    "agent": "./src/logic/agent.py:graph"
+  },
+  "auth": {
+    "path": "./src/core/auth.py:auth"
+  },
+  "env": ".env",
+  "watch": {
+    "exclude": [
+      "cloud_deploy",
+      "cloud_deploy/**",
+      ".langgraph_api",
+      ".langgraph_api/**",
+      "**/.langgraph_api/**",
+      "agent.db*",
+      "todos.db*",
+      "**/*.db*",
+      "chroma_db",
+      "chroma_db/**",
+      "uploads",
+      "uploads/**",
+      "logs",
+      "logs/**",
+      "data",
+      "data/**",
+      "**/data/**",
+      "src/body/windows_system/eye/data",
+      "src/body/windows_system/eye/data/**",
+      "**/*.mp4",
+      "**/*.sqlite*",
+      "summary_eval.log"
+    ]
+  }
+}

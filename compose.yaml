@@ -1,0 +1,71 @@
+name: openalfred
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  chroma:
+    image: openalfred-backend:local
+    build: ./backend
+    command: ["chroma", "run", "--host", "0.0.0.0", "--port", "8000", "--path", "/chroma"]
+    restart: unless-stopped
+    volumes: ["chroma-data:/chroma"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v2/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  backend:
+    image: openalfred-backend:local
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      OPENALFRED_SERVER_MODE: "true"
+      REDIS_URL: redis://redis:6379/0
+      LANGGRAPH_API_URL: http://127.0.0.1:2024
+      RAG_CHROMA_HOST: chroma
+      RAG_CHROMA_PORT: "8000"
+      DB_PATH: /data/todos.db
+      MEMORY_DIR: /data/memory
+      HF_HOME: /model-cache
+      LANGGRAPH_NO_VERSION_CHECK: "true"
+    depends_on:
+      redis: {condition: service_healthy}
+      chroma: {condition: service_healthy}
+    volumes:
+      - backend-data:/data
+      - langgraph-data:/app/.langgraph_api
+      - uploads:/app/src/uploads
+      - media-data:/app/data
+      - audio-cache:/app/assets/audio_cache
+      - model-cache:/model-cache
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7788/ && curl -fsS http://127.0.0.1:2024/ok"]
+      interval: 20s
+      timeout: 6s
+      retries: 15
+      start_period: 120s
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-13000}:80"
+volumes:
+  redis-data:
+  chroma-data:
+  backend-data:
+  langgraph-data:
+  uploads:
+  media-data:
+  audio-cache:
+  model-cache:

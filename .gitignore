@@ -1,0 +1,17 @@
+.env
+.env.local
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.db-*
+*.sqlite3
+*.log
+backend/src/uploads/
+backend/data/
+backend/chroma_db/
+backend/.langgraph_api/
+/memory/
+.codex-backup-*/

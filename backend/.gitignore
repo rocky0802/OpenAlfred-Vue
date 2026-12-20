@@ -1,0 +1,35 @@
+.env
+.idea/
+.venv/
+.vscode/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Logs
+logs/
+*.log
+
+# LangGraph persistence
+.langgraph_api/
+
+# Local data & assets
+agent_chrome_profile/
+cloud_deploy/
+src/body/windows_system/eye/data/
+
+# Testing
+src/logic/__pycache__/
+data/
+chroma_db/
+
+assets/audio_cache/
+assets/custom_samples
+src/core/__pycache__/
+memory/
+src/*/__pycache__/

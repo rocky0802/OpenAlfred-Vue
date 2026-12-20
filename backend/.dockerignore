@@ -1,0 +1,16 @@
+.git
+.venv
+.env
+.langgraph_api
+__pycache__
+**/__pycache__
+*.db
+*.db-*
+data
+chroma_db
+src/uploads
+assets/audio_cache
+logs
+tests
+*.log
+src/body/windows_system/eye/screenpipe-*
