@@ -2,7 +2,7 @@ import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import os
 import uuid
 import time
@@ -118,7 +118,8 @@ async def run_upload_ingest_task(
 
 class SearchRequest(BaseModel):
     query: str
-    top_k: int = 5
+    top_k: int = Field(default=5, ge=1, le=20)
+    resolve_images: bool = False
 
 
 class IngestTextRequest(BaseModel):
@@ -163,6 +164,11 @@ async def search_docs(req: SearchRequest, user: dict = Depends(get_current_user)
             detail="Embedding model is loading, please retry",
         )
     results = await asyncio.to_thread(search, user["id"], req.query, req.top_k)
+    if req.resolve_images:
+        from tools.rag import _resolve_content
+
+        for result in results:
+            result["content"] = await _resolve_content(result["content"], user["id"])
     return {"query": req.query, "results": results}
 
 
@@ -250,6 +256,11 @@ class IngestPathRequest(BaseModel):
     title: str = ""
 
 
+@router.get("/local-path-status")
+async def get_local_path_status(user: dict = Depends(get_current_user)):
+    return {"enabled": not config.SERVER_MODE}
+
+
 @router.post("/ingest-path", status_code=202)
 async def ingest_by_path(
     req: IngestPathRequest,
@@ -320,8 +331,8 @@ async def select_file_via_dialog(user: dict = Depends(get_current_user)):
     ps_script = (
         "Add-Type -AssemblyName System.Windows.Forms; "
         "$d = New-Object System.Windows.Forms.OpenFileDialog; "
-        "$d.Filter = 'Markdown Files (*.md)|*.md|All Files (*.*)|*.*'; "
-        "$d.Title = 'Select Markdown File for Knowledge Base'; "
+        "$d.Filter = '学习资料 (*.md;*.txt;*.pdf;*.docx)|*.md;*.txt;*.pdf;*.docx|All Files (*.*)|*.*'; "
+        "$d.Title = '选择要导入的学习资料'; "
         "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }"
     )
     try:

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, Literal
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -17,12 +17,20 @@ class ReminderUpdateRequest(BaseModel):
     scheduled_at: Optional[str] = None
     title: Optional[str] = None
     body: Optional[str] = None
+    subtitle: Optional[str] = None
+    level: Optional[Literal["active", "timeSensitive", "passive", "critical"]] = None
+    sound: Optional[str] = None
+    delivery_method: Optional[Literal["push", "call"]] = None
 
 
 class ReminderCreateRequest(BaseModel):
     title: str
     body: str
     scheduled_at: str
+    subtitle: str = ""
+    level: Literal["active", "timeSensitive", "passive", "critical"] = "active"
+    sound: str = "birdsong"
+    delivery_method: Literal["push", "call"] = "push"
 
 
 @router.post('', status_code=201)
@@ -38,7 +46,17 @@ async def create_reminder_api(req: ReminderCreateRequest, user: dict = Depends(g
     if not req.body.strip():
         raise HTTPException(400, '提醒内容不能为空')
     reminder_id = str(uuid4())
-    await add_reminder(reminder_id, req.body.strip(), scheduled, user_id=user['id'], title=req.title.strip())
+    await add_reminder(
+        reminder_id,
+        req.body.strip(),
+        scheduled,
+        user_id=user["id"],
+        title=req.title.strip(),
+        subtitle=req.subtitle.strip(),
+        level=req.level,
+        sound=req.sound.strip() or None,
+        delivery_method=req.delivery_method,
+    )
     return {'id': reminder_id, 'status': 'created'}
 
 
@@ -62,6 +80,10 @@ async def update_reminder_api(
         scheduled_at=req.scheduled_at,
         title=req.title,
         body=req.body,
+        subtitle=req.subtitle,
+        level=req.level,
+        sound=req.sound,
+        delivery_method=req.delivery_method,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Reminder not found")

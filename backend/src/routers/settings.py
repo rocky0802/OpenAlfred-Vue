@@ -30,7 +30,10 @@ AGENT_AVATAR_DIR = Path(__file__).parent.parent / "uploads" / "agents"
 async def get_agent_config(user: dict = Depends(get_current_user)):
     avatar_path = AGENT_AVATAR_DIR / f"{user['id']}.jpg"
     return {
-        "agent_avatar_url": f"/static/agents/{user['id']}.jpg" if avatar_path.exists() else "",
+        "agent_avatar_url": (
+            f"/static/agents/{user['id']}.jpg?v={avatar_path.stat().st_mtime_ns}"
+            if avatar_path.exists() else ""
+        ),
     }
 
 
@@ -271,6 +274,13 @@ async def get_notify_config(user: dict = Depends(get_current_user)):
     return {"bark_url": bark_url}
 
 
+@router.get("/notify/history")
+async def get_notify_history(user: dict = Depends(get_current_user)):
+    from db.notifications import get_notification_history
+
+    return await get_notification_history(user["id"])
+
+
 @router.post("/notify/config")
 async def set_notify_config(data: NotifyConfigRequest, user: dict = Depends(get_current_user)):
     """Update the current user's push notification configuration."""
@@ -300,6 +310,7 @@ async def test_notify(user: dict = Depends(get_current_user)):
         sound="birdsong",
         group="OpenAlfred-Test",
         bark_url=bark_url,
+        user_id=user["id"],
     )
     if success:
         return {"status": "ok", "message": "测试通知已发送"}

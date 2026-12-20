@@ -321,6 +321,41 @@ async def get_me(user: dict = Depends(get_current_user)):
     }
 
 
+@router.get("/me/sip")
+async def get_my_sip_account(user: dict = Depends(get_current_user)):
+    """Return the current user's SIP credentials for softphone setup."""
+    extension = str(user.get("sip_extension") or "").strip()
+    password = str(user.get("sip_password") or "")
+    if not extension or not password:
+        return {"available": False}
+
+    server = config.SIP_SERVER.strip()
+    return {
+        "available": True,
+        "extension": extension,
+        "password": password,
+        "server": server,
+        "port": config.SIP_PORT,
+        "dial_code": "*62",
+    }
+
+
+@router.get("/me/sip-info")
+async def get_my_sip_info(user: dict = Depends(get_current_user)):
+    """Return SIP setup fields that do not include the account password."""
+    extension = str(user.get("sip_extension") or "").strip()
+    password = str(user.get("sip_password") or "")
+    if not extension or not password:
+        return {"available": False}
+    return {
+        "available": True,
+        "extension": extension,
+        "server": config.SIP_SERVER.strip(),
+        "port": config.SIP_PORT,
+        "dial_code": "*62",
+    }
+
+
 class UpdateMeRequest(BaseModel):
     display_name: str
 

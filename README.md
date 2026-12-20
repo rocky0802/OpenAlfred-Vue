@@ -83,6 +83,23 @@ sudo docker compose logs --tail=100 web
 
 官方 DeepSeek 地址是 `https://api.deepseek.com/v1`。OpenAI 兼容 New API 地址填写 `http://New-API地址:端口/v1`。API 地址只填写到 `/v1`，不要填写 `/chat/completions`。
 
+## 手机通话、Bark 和天气
+
+注册或登录后，页面会显示 SIP 软电话配置（分机、密码和服务器地址）。在手机安装 Zoiper 或 Linphone，使用该 SIP 账号注册后拨 `*62` 呼入 Alfred。提醒设为“电话呼叫”时，Alfred 会通过 LiveKit SIP trunk 呼叫用户分机。
+
+部署语音 Worker 前，在 `.env` 配置 `LIVEKIT_URL`、`LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET` 和 `LIVEKIT_SIP_TRUNK_ID`，并配置外部 SIP 服务端。在 `SIP_SERVER` 填入手机软电话实际注册的 SIP 主机，在 `SIP_PORT` 填入端口。随后启动 Worker：
+
+```bash
+docker compose --profile voice up -d voice-worker
+docker compose logs --tail=100 voice-worker
+```
+
+该 Worker 连接已配置的 LiveKit 服务；它不会自动创建 LiveKit 服务、SIP trunk 或电话运营商线路。电话呼叫到普通手机号还需要 SIP 服务商提供 PSTN 外呼能力。语音 Worker 还需要可访问的语音识别和语音合成服务，可通过 `SENSEVOICE_STT_URL` 和 `TTS_URL` 配置。
+
+在“设置”里可配置 Bark URL、发测试推送、查看最近推送记录和失败状态。天气位置保存后，设置页会显示当前天气和今日预报；天气依赖 Open-Meteo 服务。
+
+屏幕监督需要 Windows 本机 Screenpipe 和 Supervisor 进程，不能由 Linux 容器直接采集 Windows 桌面。请在运行项目的 Windows 主机上启动本机监督进程并完成页面里的设备绑定。
+
 ## 数据和内存
 
 Redis、Chroma、SQLite、LangGraph 状态、上传文件、媒体、音频缓存和模型缓存保存在 Docker 命名卷中。BGE-M3 只在第一次使用知识库上传或语义检索时按需加载。
@@ -96,6 +113,8 @@ docker compose down
 不要执行 `docker compose down -v`，它会删除数据库、知识库、上传文件和对话状态。`.env`、数据库、日志、模型缓存、`node_modules`、`.venv` 和构建产物不会提交到 Git。
 
 ## 本地验证
+
+本地开发环境需要 Python 3.13 和 Node.js 22（npm 随 Node.js 安装）。
 
 ```bash
 cd frontend

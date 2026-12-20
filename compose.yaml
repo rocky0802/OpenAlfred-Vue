@@ -60,6 +60,27 @@ services:
       backend: {condition: service_healthy}
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-13000}:80"
+  voice-worker:
+    image: openalfred-backend:local
+    profiles: ["voice"]
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "/app/src/livekit_worker.py", "start"]
+    environment:
+      OPENALFRED_SERVER_MODE: "true"
+      REDIS_URL: redis://redis:6379/0
+      LANGGRAPH_API_URL: http://backend:2024
+      DB_PATH: /data/todos.db
+      MEMORY_DIR: /data/memory
+    depends_on:
+      backend: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - backend-data:/data
+      - uploads:/app/src/uploads
+      - media-data:/app/data
+      - audio-cache:/app/assets/audio_cache
+    extra_hosts: ["host.docker.internal:host-gateway"]
 volumes:
   redis-data:
   chroma-data:

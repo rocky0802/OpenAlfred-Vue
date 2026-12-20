@@ -161,6 +161,19 @@ async def init_db():
             )
         """)
 
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS notification_history (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                delivery_method TEXT NOT NULL DEFAULT 'push',
+                status TEXT NOT NULL,
+                error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        """)
+
         # Migration: add sip columns to existing users table
         for col in ["sip_extension", "sip_password"]:
             await _ensure_column(db, "users", col, "TEXT DEFAULT ''")
@@ -313,6 +326,7 @@ async def init_db():
         await _reject_invalid_user_ids(db, "user_apps")
         await _reject_invalid_user_ids(db, "user_app_revisions")
         await _reject_invalid_user_ids(db, "user_app_jobs")
+        await _reject_invalid_user_ids(db, "notification_history")
 
         await db.commit()
 

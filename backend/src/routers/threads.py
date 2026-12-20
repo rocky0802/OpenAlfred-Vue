@@ -1,9 +1,12 @@
 import logging
+import base64
+import binascii
+import re
 import httpx
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from fastapi.responses import StreamingResponse
 
 from core.config import config
@@ -21,6 +24,27 @@ class ThreadRenameRequest(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     model_selection: str
+    images: list[str] = Field(default_factory=list, max_length=4)
+
+    @field_validator("images")
+    @classmethod
+    def validate_images(cls, images: list[str]) -> list[str]:
+        total_bytes = 0
+        pattern = re.compile(r"^data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})$")
+        for image in images:
+            match = pattern.fullmatch(image)
+            if not match:
+                raise ValueError("图片仅支持 JPEG、PNG 或 WebP 格式")
+            try:
+                decoded = base64.b64decode(match.group(1), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ValueError("图片数据格式无效") from exc
+            if not decoded or len(decoded) > 8 * 1024 * 1024:
+                raise ValueError("单张图片不能为空或超过 8 MB")
+            total_bytes += len(decoded)
+        if total_bytes > 20 * 1024 * 1024:
+            raise ValueError("图片总大小不能超过 20 MB")
+        return images
 
 
 @router.post('/{thread_id}/run')
@@ -40,9 +64,11 @@ async def run_thread(thread_id: str, req: ChatRequest, user: dict = Depends(get_
             raise HTTPException(thread.status_code, '无法访问该对话')
         if thread.json().get('metadata', {}).get('owner') != user['id']:
             raise HTTPException(404, '对话不存在')
+        content = [{"type": "text", "text": message}]
+        content.extend({"type": "image_url", "image_url": {"url": image}} for image in req.images)
         request = client.build_request('POST', f'{config.LANGGRAPH_API_URL}/threads/{thread_id}/runs/stream', headers=headers, json={
             'assistant_id': 'agent',
-            'input': {'messages': [{'type': 'human', 'content': message}], 'model_selection': req.model_selection, 'user_id': user['id']},
+            'input': {'messages': [{'type': 'human', 'content': content if req.images else message}], 'model_selection': req.model_selection, 'user_id': user['id']},
             'config': {'configurable': {'thread_id': thread_id, 'owner': user['id'], 'user_id': user['id'], 'model_selection': req.model_selection}},
             'metadata': {'owner': user['id']},
             'stream_mode': ['messages', 'updates'],
@@ -250,10 +276,19 @@ async def get_thread_messages(
 
         if msg_type == "human":
             _flush_ai()
+            content = msg.get("content", "")
+            images = []
+            if isinstance(content, list):
+                images = [
+                    block.get("image_url", {}).get("url", "")
+                    for block in content
+                    if isinstance(block, dict) and block.get("type") == "image_url"
+                ]
             result.append({
                 "id": msg.get("id", ""),
                 "role": "user",
-                "content": msg.get("content", ""),
+                "content": _plain_text(content),
+                "images": images,
             })
 
         elif msg_type == "ai":

@@ -1,4 +1,5 @@
 import httpx
+from utils.auth_utils import require_explicit_user_id
 from utils.logger import get_logger
 from typing import Optional, Literal
 from utils.auth_utils import require_config_value
@@ -25,6 +26,7 @@ class NotificationService:
         copy_text: Optional[str] = None,
         badge: Optional[int] = None,
         bark_url: Optional[str] = None,
+        user_id: Optional[str] = None,
     ) -> bool:
         """
         Sends a rich notification via Bark.
@@ -52,7 +54,25 @@ class NotificationService:
         # Clean up None values
         payload = {k: v for k, v in payload.items() if v is not None}
 
-        logger.info(f"[Bark] Attempting to send rich notification to {target_url}")
+        if user_id:
+            user_id = require_explicit_user_id(user_id)
+        logger.info("[Bark] Sending notification for an authenticated user")
+
+        async def record(status: str, error: str = "") -> None:
+            if not user_id:
+                return
+            try:
+                from db.notifications import add_notification_history
+
+                await add_notification_history(
+                    user_id,
+                    title=title or "OpenAlfred 通知",
+                    body=body,
+                    status=status,
+                    error=error,
+                )
+            except Exception:
+                logger.exception("Could not record Bark delivery history")
 
         try:
             async with httpx.AsyncClient() as client:
@@ -60,16 +80,19 @@ class NotificationService:
 
             if response.status_code == 200:
                 logger.info(f"[Bark] SUCCESS: Notification '{title or body[:20]}' sent.")
+                await record("sent")
                 return True
             else:
-                logger.error(f"[Bark] ERROR: {response.status_code} - {response.text}")
+                logger.error(f"[Bark] ERROR: HTTP {response.status_code}")
+                await record("failed", f"Bark 服务返回 HTTP {response.status_code}")
                 return False
         except Exception as e:
-            logger.error(f"[Bark] EXCEPTION: Failed to send notification: {str(e)}")
+            logger.error("[Bark] EXCEPTION: notification request failed (%s)", type(e).__name__)
+            await record("failed", "Bark 服务暂时不可用")
             return False
 
     @classmethod
-    async def send_todo_reminder(cls, todo: dict, bark_url: Optional[str] = None):
+    async def send_todo_reminder(cls, todo: dict, bark_url: Optional[str] = None, user_id: Optional[str] = None):
         """Send a rich notification specifically for a Todo item."""
         title = f"🎯 任务提醒: {todo.get('title')}"
         body = todo.get('description') or "是时候开始这项任务了！"
@@ -88,6 +111,7 @@ class NotificationService:
             url=url,
             sound="birdsong",
             bark_url=bark_url,
+            user_id=user_id,
         )
 
 notification_service = NotificationService()

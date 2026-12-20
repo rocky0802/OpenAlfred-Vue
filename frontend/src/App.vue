@@ -12,6 +12,8 @@ import Integrations from './Integrations.vue'
 
 const user = ref(null), boot = ref(true), loginMode = ref(true), form = ref({username:'', password:'', display_name:''})
 const authBusy = ref(false), authError = ref(''), page = ref('chat'), drawer = ref(false), chat = ref(), chatPrompt = ref(''), notices = ref([])
+const sipInfo = ref(null), showSip = ref(false), showTutorial = ref(false), showOnboarding = ref(false)
+let onboardingAfterSip = false
 const nav = [
   {key:'chat', label:'AI 伴学', icon:MessageCircle}, {key:'knowledge', label:'知识库', icon:LibraryBig},
   {key:'todos', label:'学习任务', icon:CalendarCheck}, {key:'reminders', label:'学习提醒', icon:Bell},
@@ -28,6 +30,12 @@ function navigate(key){ page.value=key; drawer.value=false }
 function ask(prompt) { chatPrompt.value=prompt; navigate('chat') }
 function logout(){ setToken(''); user.value=null; page.value='chat'; authError.value=''; form.value.password=''; chatPrompt.value='' }
 function expired(){ logout(); authError.value='登录已过期，请重新登录。' }
+async function loadSip(show=true){try{sipInfo.value=await request('/api/auth/me/sip');showSip.value=show&&sipInfo.value.available}catch{sipInfo.value=null}}
+async function checkOnboarding(){try{const unseen=!(await request('/api/onboarding')).seen;if(showSip.value)onboardingAfterSip=unseen;else showOnboarding.value=unseen}catch{showOnboarding.value=false}}
+async function closeOnboarding(){try{await request('/api/onboarding',{method:'POST',body:{seen:true}})}finally{showOnboarding.value=false}}
+async function finishTutorial(){showTutorial.value=false;if(showOnboarding.value)await closeOnboarding()}
+function closeSip(){showSip.value=false;if(onboardingAfterSip){showOnboarding.value=true;onboardingAfterSip=false}}
+async function copySip(value){try{await navigator.clipboard.writeText(value);notify('已复制')}catch{notify('复制失败，请手动复制','error')}}
 async function submitAuth(){
   authBusy.value=true; authError.value=''
   try {
@@ -35,10 +43,10 @@ async function submitAuth(){
     const payload = {username:form.value.username.trim(), password:form.value.password, ...(loginMode.value?{}:{display_name:form.value.display_name.trim()})}
     const result=await request(`/api/auth/${method}`,{method:'POST',body:payload,auth:false})
     setToken(result.token); user.value=result.user; form.value.password=''; page.value='chat'
-    try { user.value=await request('/api/auth/me') } catch(e){ if(user.value) notify(e.message,'error') }
+    try { user.value=await request('/api/auth/me'); await loadSip(); await checkOnboarding() } catch(e){ if(user.value) notify(e.message,'error') }
   } catch(e){ authError.value=e.message } finally {authBusy.value=false}
 }
-onMounted(async()=>{ window.addEventListener('alfred-unauthorized',expired); if(token()) { try {user.value=await request('/api/auth/me')}catch(e){authError.value=e.message} } boot.value=false })
+onMounted(async()=>{ window.addEventListener('alfred-unauthorized',expired); if(token()) { try {user.value=await request('/api/auth/me'); await checkOnboarding()}catch(e){authError.value=e.message} } boot.value=false })
 onBeforeUnmount(()=>window.removeEventListener('alfred-unauthorized',expired))
 </script>
 
@@ -56,8 +64,10 @@ onBeforeUnmount(()=>window.removeEventListener('alfred-unauthorized',expired))
       <div class="sidebar-bottom"><div class="profile"><img v-if="user.avatar_url" :src="user.avatar_url" alt=""/><div v-else class="avatar">{{(user.display_name||user.username).slice(0,1).toUpperCase()}}</div><div><strong>{{user.display_name||user.username}}</strong><small>{{user.username}}</small></div><button class="icon-button" title="退出登录" @click="logout"><LogOut :size="18"/></button></div></div>
     </aside>
     <section class="workspace"><header class="topbar"><button class="icon-button mobile-menu" aria-label="打开菜单" @click="drawer=true"><Menu/></button><div class="breadcrumb"><component :is="current?.icon" :size="18"/><span>{{current?.label}}</span></div><span class="top-tag"><span></span>个人学习空间</span></header>
-      <div class="main-content" :class="{'chat-content':page==='chat'}"><Chat v-if="page==='chat'" ref="chat" :user="user" :initial-prompt="chatPrompt" @consume="chatPrompt=''" @notify="notify"/><Knowledge v-else-if="page==='knowledge'" @notify="notify" @ask="ask"/><Tasks v-else-if="page==='todos'||page==='reminders'" :key="page" :kind="page" @notify="notify" @ask="ask"/><Memory v-else-if="page==='memory'" @notify="notify"/><Toolbox v-else-if="page==='toolbox'" @notify="notify" @ask="ask"/><SettingsPage v-else-if="page==='settings'" :user="user" @notify="notify" @profile="user=$event"/><Integrations v-else :key="page" :kind="page" @notify="notify"/></div>
+      <div class="main-content" :class="{'chat-content':page==='chat'}"><Chat v-if="page==='chat'" ref="chat" :user="user" :initial-prompt="chatPrompt" @consume="chatPrompt=''" @notify="notify" @open-settings="navigate('settings')"/><Knowledge v-else-if="page==='knowledge'" @notify="notify" @ask="ask"/><Tasks v-else-if="page==='todos'||page==='reminders'" :key="page" :kind="page" @notify="notify" @ask="ask"/><Memory v-else-if="page==='memory'" @notify="notify"/><Toolbox v-else-if="page==='toolbox'" @notify="notify" @ask="ask"/><SettingsPage v-else-if="page==='settings'" :user="user" @notify="notify" @profile="user=$event" @tutorial="showTutorial=true" @sip="loadSip"/><Integrations v-else :key="page" :kind="page" @notify="notify"/></div>
     </section>
   </div>
+  <div v-if="showSip&&sipInfo" class="modal-backdrop" @click.self="closeSip"><section class="panel dialog form-grid"><div class="section-heading"><h2>手机软电话</h2><button class="icon-button" aria-label="关闭" @click="closeSip"><X/></button></div><p>在手机安装 Zoiper 或 Linphone，使用 SIP 分机登录后拨打 Alfred。</p><label>SIP 服务器<div class="copy-value"><input :value="sipInfo.server||'请在服务器配置 SIP_SERVER'" readonly/><button class="secondary" :disabled="!sipInfo.server" @click="copySip(sipInfo.server)">复制</button></div></label><div class="two-col"><label>分机号<div class="copy-value"><input :value="sipInfo.extension" readonly/><button class="secondary" @click="copySip(sipInfo.extension)">复制</button></div></label><label>端口<input :value="sipInfo.port" readonly/></label></div><label>SIP 密码<div class="copy-value"><input :value="sipInfo.password" readonly/><button class="secondary" @click="copySip(sipInfo.password)">复制</button></div></label><p class="muted">连接软电话后拨 <strong>{{sipInfo.dial_code}}</strong> 呼入。密码只在当前登录期间显示。</p><button class="primary" @click="closeSip">完成</button></section></div>
+  <div v-if="showOnboarding||showTutorial" class="modal-backdrop" @click.self="showOnboarding?closeOnboarding():showTutorial=false"><section class="panel dialog form-grid"><div class="section-heading"><h2>{{showOnboarding?'欢迎使用 OpenAlfred':'快速使用指南'}}</h2><button class="icon-button" aria-label="关闭" @click="showOnboarding?closeOnboarding():showTutorial=false"><X/></button></div><p>从聊天开始安排学习，上传课程资料到知识库，维护任务和提醒，并在设置里接入 AI 模型、邮箱和 Bark。</p><ol><li>在“AI 模型服务”中添加 API Key。</li><li>在“知识库”上传笔记，或直接在聊天中提问。</li><li>在“学习任务”和“学习提醒”页面管理日程。</li><li>配置 Bark 后，可在手机上接收推送提醒。</li><li>需要语音时，查看 SIP 设置并配置手机软电话。</li></ol><div class="actions"><button class="primary" @click="finishTutorial">开始使用</button><button v-if="showOnboarding" class="secondary" @click="closeOnboarding">以后再说</button></div></section></div>
   <div class="toast-stack" aria-live="polite"><div v-for="n in notices" :key="n.key" :class="['toast',n.kind]">{{n.message}}<button class="icon-button" aria-label="关闭通知" @click="notices=notices.filter(x=>x.key!==n.key)"><X :size="15"/></button></div></div>
 </template>

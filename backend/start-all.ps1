@@ -3,7 +3,7 @@
     OpenAlfred - Start All Services
 .DESCRIPTION
     按上游 src/services/start-all.ps1 的流程启动本地服务。
-    本仓库即 agent 根目录；前端在同级 OpenAlfred-WebUI。
+    项目前端默认位于 ../frontend，也兼容原有 OpenAlfred-WebUI 目录。
     Supervisor 启动后仅在明确绑定账号且用户开启记录时采集屏幕。
     Ctrl+C 会停掉本脚本拉起的进程。
 #>
@@ -25,7 +25,8 @@ Write-Host ""
 
 $AgentDir = $Root
 $SrcDir = Join-Path $AgentDir "src"
-$WebDir = Join-Path (Split-Path $AgentDir) "OpenAlfred-WebUI"
+$WebDir = Join-Path $AgentDir "..\frontend"
+if (-not (Test-Path $WebDir)) { $WebDir = Join-Path (Split-Path $AgentDir) "OpenAlfred-WebUI" }
 if (-not (Test-Path $WebDir)) { $WebDir = Join-Path $AgentDir "web" }
 
 $VenvPython = Join-Path $AgentDir ".venv\Scripts\python.exe"

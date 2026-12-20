@@ -116,6 +116,7 @@ async def _send_call_fallback_bark(
         group="OpenAlfred-Calls",
         icon="https://cdn-icons-png.flaticon.com/512/597/597177.png",
         bark_url=bark_url,
+        user_id=user_id,
     )
     logger.info(
         f"[call-fallback] bark={'success' if success else 'failed'} "

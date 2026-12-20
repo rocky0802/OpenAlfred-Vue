@@ -32,6 +32,8 @@ class Config:
     LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY")
     LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET")
     LIVEKIT_SIP_TRUNK_ID = os.getenv("LIVEKIT_SIP_TRUNK_ID", "")
+    SIP_SERVER = os.getenv("SIP_SERVER", "")
+    SIP_PORT = int(os.getenv("SIP_PORT", "5060"))
     
     # Database Settings
     DB_PATH = Path(os.getenv("DB_PATH", str(PROJECT_ROOT / "todos.db")))

@@ -1,6 +1,7 @@
 """Image generation, streaming, history and owner isolation regression tests."""
 
 import base64
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -35,7 +36,8 @@ class TestGeneratedImages(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(images.config, "OPENAI_API_KEY", "test-key"))
 
     def test_gpt_uses_responses_and_preserves_tool_results_and_output_budget(self):
-        model = llm._create_gpt_model()
+        with patch.dict(os.environ, {"OPENAI_USE_RESPONSES_API": "true"}):
+            model = llm._create_gpt_model()
         messages = [
             AIMessage(content="", tool_calls=[{"name": "generate_image", "id": "call-image", "args": {"prompt": "A circle"}}]),
             ToolMessage(content="Image generated", tool_call_id="call-image"),

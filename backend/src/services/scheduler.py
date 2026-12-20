@@ -20,6 +20,7 @@ async def _send_bark_notification(
     level: str = "active",
     sound: str = None,
     bark_url: str = None,
+    user_id: str = None,
 ) -> bool:
     """Internal function to send Bark notification using the NotificationService."""
     success = await notification_service.send_bark_notification(
@@ -31,6 +32,7 @@ async def _send_bark_notification(
         group="OpenAlfred-Reminders",
         icon="https://cdn-icons-png.flaticon.com/512/3602/3602123.png",
         bark_url=bark_url,
+        user_id=user_id,
     )
     return success
 
@@ -71,6 +73,7 @@ async def _deliver_reminder(reminder: dict) -> None:
             level=reminder.get("level", "active"),
             sound=reminder.get("sound"),
             bark_url=bark_url,
+            user_id=user_id,
         )
         if not delivered:
             raise ReminderDeliveryError(

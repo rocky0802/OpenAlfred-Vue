@@ -103,6 +103,10 @@ async def update_reminder(
     scheduled_at: Optional[str] = None,
     title: Optional[str] = None,
     body: Optional[str] = None,
+    subtitle: Optional[str] = None,
+    level: Optional[str] = None,
+    sound: Optional[str] = None,
+    delivery_method: Optional[str] = None,
 ) -> bool:
     user_id = require_explicit_user_id(user_id)
     updates = []
@@ -117,6 +121,18 @@ async def update_reminder(
     if body is not None:
         updates.append("body = ?")
         params.append(body)
+    if subtitle is not None:
+        updates.append("subtitle = ?")
+        params.append(subtitle)
+    if level is not None:
+        updates.append("level = ?")
+        params.append(level)
+    if sound is not None:
+        updates.append("sound = ?")
+        params.append(sound)
+    if delivery_method is not None:
+        updates.append("delivery_method = ?")
+        params.append(delivery_method)
 
     if not updates:
         return

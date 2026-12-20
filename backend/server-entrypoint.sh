@@ -15,7 +15,7 @@ stop_all() {
 }
 trap 'stop_all; exit 0' TERM INT
 python -c 'import asyncio; from core.database import init_db; asyncio.run(init_db())'
-langgraph dev --allow-blocking --host 127.0.0.1 --port 2024 --no-browser --no-reload &
+langgraph dev --allow-blocking --host 0.0.0.0 --port 2024 --no-browser --no-reload &
 pids+=("$!")
 python -m uvicorn app:app --app-dir /app/src --host 0.0.0.0 --port 7788 &
 pids+=("$!")
