@@ -24,8 +24,10 @@ cloud_deploy/
 src/body/windows_system/eye/data/
 
 # Testing
+tests/test_supervisor.py
 src/logic/__pycache__/
 data/
+src/core/
 chroma_db/
 
 assets/audio_cache/

@@ -14,4 +14,9 @@ backend/data/
 backend/chroma_db/
 backend/.langgraph_api/
 /memory/
+
+# 本地工作区与备份（不上传）
+.workbuddy/
 .codex-backup-*/
+*.bak-
+*.bak-codex-*
