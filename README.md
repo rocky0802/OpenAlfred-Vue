@@ -87,7 +87,9 @@ sudo docker compose logs --tail=100 web
 
 注册或登录后，页面会显示 SIP 软电话配置（分机、密码和服务器地址）。在手机安装 Zoiper 或 Linphone，使用该 SIP 账号注册后拨 `*62` 呼入 Alfred。提醒设为“电话呼叫”时，Alfred 会通过 LiveKit SIP trunk 呼叫用户分机。
 
-部署语音 Worker 前，在 `.env` 配置 `LIVEKIT_URL`、`LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET` 和 `LIVEKIT_SIP_TRUNK_ID`，并配置外部 SIP 服务端。在 `SIP_SERVER` 填入手机软电话实际注册的 SIP 主机，在 `SIP_PORT` 填入端口。随后启动 Worker：
+手机通过 Tailscale 远程注册时，在 Linux 服务器的 `.env` 中将 `SIP_SERVER` 设置为该服务器的 Tailscale IPv4 地址，`SIP_PORT` 设置为 `5060`，然后执行 `docker compose --profile sip up -d --build asterisk`。Asterisk 使用主机网络，仅在该 Tailscale 地址监听 SIP UDP 端口，每五秒同步一次数据库中的分机凭证。注册服务目前支持 Linux Docker 主机。若启用了防火墙，需要允许 Tailscale 网卡上的 SIP UDP 端口及 RTP UDP `10000–10100`。手机连接同一 Tailscale 网络后，在 Zoiper 或 Linphone 的第三方 SIP 账号中填写服务器地址、分机号、同号认证用户名和 SIP 密码，传输选择 UDP。
+
+此 SIP profile 提供分机注册。`*62` 在 LiveKit 桥接未配置时返回服务不可用。部署语音 Worker 前，在 `.env` 配置 `LIVEKIT_URL`、`LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET` 和 `LIVEKIT_SIP_TRUNK_ID`，并在 SIP 服务端配置呼入和外呼到 LiveKit 的路由。随后启动 Worker：
 
 ```bash
 docker compose --profile voice up -d voice-worker
