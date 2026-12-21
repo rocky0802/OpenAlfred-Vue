@@ -1,7 +1,7 @@
 import uuid
 import logging
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 
 from core.database import (
@@ -32,11 +32,16 @@ class EmailSendRequest(BaseModel):
     body: str
 
 @router.get("/emails/recent")
-async def get_recent_emails_api(user: dict = Depends(get_current_user)):
-    """Get recent emails from configured accounts."""
-    from services.email import get_recent_emails, EmailServiceException
+async def get_recent_emails_api(
+    folder: str = Query(default="inbox", pattern="^(inbox|sent)$"),
+    user: dict = Depends(get_current_user),
+):
+    """Sync and return the selected persistent mailbox."""
+    from services.email import get_mailbox_messages, EmailServiceException
     try:
-        emails = await get_recent_emails(user_id=user["id"], limit=15)
+        emails = await get_mailbox_messages(
+            user_id=user["id"], folder=folder, limit=30
+        )
         return emails
     except EmailServiceException as e:
         return []

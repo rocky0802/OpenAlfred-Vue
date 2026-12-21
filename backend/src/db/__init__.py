@@ -26,3 +26,6 @@ from db.supervisor_state import (
 from db.email_creds import (
     set_email_credentials, get_email_credentials, delete_email_credentials,
 )
+from db.email_messages import (
+    upsert_email_message, get_email_messages, get_email_message,
+)

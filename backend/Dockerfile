@@ -7,5 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --no-dev --no-install-project
 COPY . .
-RUN uv sync --no-dev && chmod +x /app/server-entrypoint.sh
+RUN sed -i 's/\r$//' /app/server-entrypoint.sh \
+    && uv sync --no-dev \
+    && chmod +x /app/server-entrypoint.sh
 CMD ["/app/server-entrypoint.sh"]

@@ -62,6 +62,12 @@ from db.email_creds import (
     delete_email_credentials,
 )
 
+from db.email_messages import (
+    upsert_email_message,
+    get_email_messages,
+    get_email_message,
+)
+
 from db.rag import (
     add_document,
     get_documents,

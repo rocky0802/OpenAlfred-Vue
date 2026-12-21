@@ -205,6 +205,29 @@ async def init_db():
         """)
 
         await db.execute("""
+            CREATE TABLE IF NOT EXISTS email_messages (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                account_id TEXT NOT NULL,
+                folder TEXT NOT NULL CHECK(folder IN ('inbox', 'sent')),
+                message_key TEXT NOT NULL,
+                from_address TEXT NOT NULL DEFAULT '',
+                to_address TEXT NOT NULL DEFAULT '',
+                subject TEXT NOT NULL DEFAULT '',
+                date TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                html_body TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(account_id, folder, message_key)
+            )
+        """)
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_email_messages_user_folder_date "
+            "ON email_messages(user_id, folder, date DESC)"
+        )
+
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS documents (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -327,6 +350,7 @@ async def init_db():
         await _reject_invalid_user_ids(db, "user_app_revisions")
         await _reject_invalid_user_ids(db, "user_app_jobs")
         await _reject_invalid_user_ids(db, "notification_history")
+        await _reject_invalid_user_ids(db, "email_messages")
 
         await db.commit()
 
