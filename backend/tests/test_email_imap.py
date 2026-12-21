@@ -19,6 +19,8 @@ from aioimaplib.aioimaplib import Command, arguments_rfs2971  # noqa: E402
 from services.email import (  # noqa: E402
     IMAP_CLIENT_ID,
     _extract_rfc822_bytes,
+    _parse_email_message,
+    _sent_mailbox_names,
     build_imap_id_arg,
     requires_imap_id,
 )
@@ -74,6 +76,39 @@ class TestFetchParsing(unittest.TestCase):
         raw = _extract_rfc822_bytes(lines)
         self.assertIn(b"Subject: hi", raw)
         self.assertNotIn(b"FETCH", raw)
+
+
+class TestEmailHistoryParsing(unittest.TestCase):
+    def test_message_parser_keeps_message_key_and_text_body(self):
+        raw_email = (
+            b"Message-ID: <history-1@example.com>\r\n"
+            b"From: sender@example.com\r\n"
+            b"To: recipient@example.com\r\n"
+            b"Subject: Saved message\r\n"
+            b"Date: Mon, 21 Dec 2026 10:00:00 +0000\r\n"
+            b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
+            b"Message body"
+        )
+
+        parsed = _parse_email_message(raw_email)
+
+        self.assertEqual(parsed["message_key"], "<history-1@example.com>")
+        self.assertEqual(parsed["from"], "sender@example.com")
+        self.assertEqual(parsed["to"], "recipient@example.com")
+        self.assertEqual(parsed["subject"], "Saved message")
+        self.assertEqual(parsed["body"], "Message body")
+        self.assertTrue(parsed["date"].startswith("2026-12-21T10:00:00"))
+
+    def test_sent_mailbox_uses_standard_flag_and_common_names(self):
+        response = SimpleNamespace(
+            lines=[
+                b'* LIST (\\HasNoChildren \\Sent) "/" "Archive"',
+                b'* LIST (\\HasNoChildren) "/" "Sent Items"',
+                b'* LIST (\\HasNoChildren) "/" "INBOX"',
+            ]
+        )
+
+        self.assertEqual(_sent_mailbox_names(response), ["Archive", "Sent Items"])
 
 
 class TestImapSessionOrder(unittest.IsolatedAsyncioTestCase):

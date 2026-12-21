@@ -1,5 +1,6 @@
 import email
 import asyncio
+import hashlib
 import re
 import uuid
 from contextlib import asynccontextmanager
@@ -279,7 +280,7 @@ def _parse_email_message(raw_email: bytes) -> dict:
     }
 
 
-def _mailbox_names(response) -> list[str]:
+def _sent_mailbox_names(response) -> list[str]:
     names = []
     token_pattern = re.compile(r'"((?:\\.|[^"])*)"|(\S+)')
     for line in getattr(response, "lines", None) or []:
@@ -288,7 +289,8 @@ def _mailbox_names(response) -> list[str]:
         if tokens:
             quoted_name, bare_name = tokens[-1]
             name = quoted_name.replace('\\"', '"') if quoted_name else bare_name
-            if name and name not in names:
+            flagged_sent = re.search(r"\\sent(?:\s|\))", text, re.IGNORECASE)
+            if name and (flagged_sent or _is_sent_mailbox(name)) and name not in names:
                 names.append(name)
     return names
 
@@ -325,7 +327,9 @@ async def _sync_mailbox(
             if not raw_email:
                 continue
             parsed = _parse_email_message(raw_email)
-            message_key = parsed["message_key"] or f"sequence:{sequence}"
+            message_key = parsed["message_key"] or (
+                f"content:{hashlib.sha256(raw_email).hexdigest()}"
+            )
             await upsert_email_message(
                 message_id=str(uuid.uuid4()),
                 user_id=user_id,
@@ -358,7 +362,7 @@ async def _sync_account_folder(user_id: str, creds: dict, folder: str, limit: in
                 select_mailbox=None,
             ) as (imap, _exists):
                 response = await imap.list('""', '"*"')
-                mailboxes = [name for name in _mailbox_names(response) if _is_sent_mailbox(name)]
+                mailboxes = _sent_mailbox_names(response)
             if not mailboxes:
                 logger.info("No sent mailbox found for %s; keeping locally sent messages", address)
                 return
@@ -521,6 +525,6 @@ async def draft_and_send_email(user_id: str, to: str, subject: str, body: str, a
         from_address=creds["email_address"],
         to_address=to,
         subject=subject,
-        date=msg["Date"],
+        date=_parse_email_date(msg["Date"]),
         body=body,
     )
