@@ -72,7 +72,7 @@ services:
       SIP_PORT: ${SIP_PORT:-5060}
       DB_PATH: /data/todos.db
     volumes:
-      - backend-data:/data:ro
+      - backend-data:/data
     depends_on:
       backend: {condition: service_healthy}
     healthcheck:
