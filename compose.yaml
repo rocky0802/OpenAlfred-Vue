@@ -37,6 +37,7 @@ services:
       HF_HOME: /model-cache
       LANGGRAPH_NO_VERSION_CHECK: "true"
       SIP_SERVER: ${SIP_SERVER:-}
+      SIP_BIND: ${SIP_BIND:-0.0.0.0}
       SIP_PORT: ${SIP_PORT:-5060}
     depends_on:
       redis: {condition: service_healthy}
@@ -69,6 +70,7 @@ services:
     network_mode: host
     environment:
       SIP_SERVER: ${SIP_SERVER:-}
+      SIP_BIND: ${SIP_BIND:-0.0.0.0}
       SIP_PORT: ${SIP_PORT:-5060}
       DB_PATH: /data/todos.db
     volumes:

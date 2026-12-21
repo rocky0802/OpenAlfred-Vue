@@ -336,6 +336,8 @@ async def get_my_sip_account(user: dict = Depends(get_current_user)):
         "password": password,
         "server": server,
         "port": config.SIP_PORT,
+        "transport": "UDP",
+        "username": extension,
         "dial_code": "*62",
     }
 
@@ -352,6 +354,7 @@ async def get_my_sip_info(user: dict = Depends(get_current_user)):
         "extension": extension,
         "server": config.SIP_SERVER.strip(),
         "port": config.SIP_PORT,
+        "transport": "UDP",
         "dial_code": "*62",
     }
 

@@ -33,6 +33,7 @@ class Config:
     LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET")
     LIVEKIT_SIP_TRUNK_ID = os.getenv("LIVEKIT_SIP_TRUNK_ID", "")
     SIP_SERVER = os.getenv("SIP_SERVER", "")
+    SIP_BIND = os.getenv("SIP_BIND", "0.0.0.0")
     SIP_PORT = int(os.getenv("SIP_PORT", "5060"))
     
     # Database Settings

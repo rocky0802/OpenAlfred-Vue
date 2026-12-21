@@ -1,6 +1,5 @@
 """Run Asterisk and synchronize registered application users into SIP endpoints."""
 
-import ipaddress
 from contextlib import closing
 import logging
 import os
@@ -58,16 +57,19 @@ def sync_users(db_path: str) -> bool:
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO)
-    address = ipaddress.IPv4Address(os.environ["SIP_SERVER"])
-    if address not in ipaddress.IPv4Network("100.64.0.0/10"):
-        raise ValueError("SIP_SERVER must be this host's Tailscale IPv4 address")
+    # SIP_SERVER is the address shown to phones. SIP_BIND controls the local
+    # interface and defaults to all interfaces for LAN, public, or VPN clients.
+    advertised_server = os.environ.get("SIP_SERVER", "").strip()
+    if not advertised_server:
+        raise ValueError("SIP_SERVER must be the hostname or address reachable by phones")
+    bind_address = os.environ.get("SIP_BIND", "0.0.0.0").strip() or "0.0.0.0"
     port = int(os.environ.get("SIP_PORT", "5060"))
     if not 1 <= port <= 65535:
         raise ValueError("SIP_PORT must be between 1 and 65535")
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "pjsip.conf").write_text(
         "[global]\ntype=global\nendpoint_identifier_order=username,ip\n\n"
-        f"[transport-udp]\ntype=transport\nprotocol=udp\nbind={address}:{port}\n\n"
+        f"[transport-udp]\ntype=transport\nprotocol=udp\nbind={bind_address}:{port}\n\n"
         '#include "openalfred-users.conf"\n'
     )
     (CONFIG_DIR / "rtp.conf").write_text("[general]\nrtpstart=10000\nrtpend=10100\n")
