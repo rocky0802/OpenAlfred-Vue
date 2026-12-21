@@ -36,6 +36,8 @@ services:
       MEMORY_DIR: /data/memory
       HF_HOME: /model-cache
       LANGGRAPH_NO_VERSION_CHECK: "true"
+      SIP_SERVER: ${SIP_SERVER:-}
+      SIP_PORT: ${SIP_PORT:-5060}
     depends_on:
       redis: {condition: service_healthy}
       chroma: {condition: service_healthy}
@@ -72,6 +74,8 @@ services:
       LANGGRAPH_API_URL: http://backend:2024
       DB_PATH: /data/todos.db
       MEMORY_DIR: /data/memory
+      SIP_SERVER: ${SIP_SERVER:-}
+      SIP_PORT: ${SIP_PORT:-5060}
     depends_on:
       backend: {condition: service_healthy}
       redis: {condition: service_healthy}
